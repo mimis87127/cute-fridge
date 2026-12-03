@@ -640,3 +640,43 @@ button { cursor: pointer; }
   border-radius: 12px;
   margin-bottom: 10px;
 }
+/* ===== 冰箱物品照片 ===== */
+
+.fridge-image-preview-wrap {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e5dfd3;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.fridge-image-preview-wrap[hidden] {
+  display: none !important;
+}
+
+.fridge-image-preview-wrap img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.fridge-image-preview-wrap .cancel-button {
+  margin-top: 10px;
+}
+
+.fridge-image-hint {
+  margin: 6px 0;
+  color: #87938a;
+  font-size: 13px;
+}
+
+.fridge-item-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
