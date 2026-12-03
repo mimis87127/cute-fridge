@@ -631,7 +631,7 @@ async function loadKitchenSections() {
     return;
   }
 
-  kitchenItemsStatus.textContent = "請點選上方的廚房區域。";
+  kitchenItemsStatus.textContent = "先選擇左側廚房區域，就能開始管理食材。";
 }
 
 async function selectKitchenSection(sectionName) {
