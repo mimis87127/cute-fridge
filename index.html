@@ -181,8 +181,25 @@
 
         <button type="submit" class="save-button">儲存食材</button>
         <button type="button" id="cancelKitchenItemBtn" class="cancel-button">取消</button>
-      </form>
+            </form>
     </section>
   </section>
+</main>
+
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+    <div class="settings-header">
+      <div><p class="eyebrow">FRIDGE SETTINGS</p><h2 id="settingsTitle">冰箱設定</h2></div>
+      <button type="button" id="closeSettingsBtn" class="dialog-close" aria-label="關閉設定">×</button>
+    </div>
+    <section class="settings-section">
+      <h3>資料同步</h3>
+      <p>冰箱物品儲存在雲端。其他裝置連線後會讀取同一份資料。</p>
+      <button type="button" id="refreshDataBtn" class="refresh-data-button">重新讀取冰箱資料</button>
+      <p id="settingsStatus" class="settings-status" role="status">選擇區域時會自動載入資料。</p>
+    </section>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
 </body>
 </html>
