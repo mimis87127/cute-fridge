@@ -97,6 +97,23 @@
         <input id="itemOpenedAt" type="date">
         <label for="itemNotes">備註</label>
         <textarea id="itemNotes" placeholder="例如：已拆封、放在後方"></textarea>
+        <label for="fridgeImage">物品照片</label>
+<input
+  id="fridgeImage"
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+>
+
+<div id="fridgeImagePreviewWrap" class="fridge-image-preview-wrap" hidden>
+  <img id="fridgeImagePreview" alt="冰箱物品圖片預覽">
+  <button type="button" id="removeFridgeImageBtn" class="cancel-button">
+    移除圖片
+  </button>
+</div>
+
+<p class="fridge-image-hint">
+  支援 JPG、PNG、WebP，單張圖片不可超過 2 MB。
+</p>
         <button type="submit" class="save-button">儲存物品</button>
       </form>
       <div id="itemsList"></div>
