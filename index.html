@@ -135,6 +135,47 @@
     </p>
 
     <div id="kitchenItemsList"></div>
+<button type="button" id="addKitchenItemBtn">
+  ＋ 新增食材
+</button>
+
+<form id="kitchenItemForm" hidden>
+  <h3 id="kitchenFormTitle">新增食材</h3>
+
+  <label for="kitchenItemName">食材名稱</label>
+  <input id="kitchenItemName" type="text" required>
+
+  <label for="kitchenQuantityMode">庫存紀錄方式</label>
+  <select id="kitchenQuantityMode" required>
+    <option value="exact">精確數量</option>
+    <option value="presence">只記錄有無庫存</option>
+  </select>
+
+  <div id="kitchenExactFields">
+    <label for="kitchenQuantity">數量</label>
+    <input id="kitchenQuantity" type="number" min="0.01" step="any">
+
+    <label for="kitchenUnit">單位</label>
+    <input id="kitchenUnit" type="text" placeholder="例如：瓶、包、顆">
+  </div>
+
+  <div id="kitchenPresenceFields" hidden>
+    <label for="kitchenInStock">目前庫存</label>
+    <select id="kitchenInStock">
+      <option value="true">有庫存</option>
+      <option value="false">沒有庫存</option>
+    </select>
+  </div>
+
+  <label for="kitchenExpiresAt">有效期限</label>
+  <input id="kitchenExpiresAt" type="date">
+
+  <label for="kitchenNotes">備註</label>
+  <textarea id="kitchenNotes"></textarea>
+
+  <button type="submit">儲存食材</button>
+  <button type="button" id="cancelKitchenItemBtn">取消</button>
+</form>
   </section>
 </section>
   </main>
