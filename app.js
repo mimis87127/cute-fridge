@@ -607,6 +607,7 @@ const kitchenInStock = document.getElementById("kitchenInStock");
 
 let kitchenSections = [];
 let currentKitchenSection = null;
+let editingKitchenItemId = null;
 
 async function loadKitchenSections() {
   kitchenItemsStatus.textContent = "正在讀取廚房區域……";
@@ -681,6 +682,7 @@ async function loadKitchenItems() {
   renderKitchenItems(data || []);
 }
 
+
 function renderKitchenItems(items) {
   kitchenItemsList.replaceChildren();
 
@@ -725,9 +727,96 @@ function renderKitchenItems(items) {
       card.appendChild(notes);
     }
 
+    const actions = document.createElement("div");
+    actions.className = "kitchen-item-actions";
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "編輯";
+    editButton.addEventListener("click", () => {
+      startEditKitchenItem(item);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "刪除";
+    deleteButton.addEventListener("click", () => {
+      deleteKitchenItem(item);
+    });
+
+    actions.append(editButton, deleteButton);
+    card.appendChild(actions);
+
     kitchenItemsList.appendChild(card);
   });
 }
+
+/* ===== 編輯食材 ===== */
+
+function startEditKitchenItem(item) {
+  editingKitchenItemId = item.id;
+
+  kitchenFormTitle.textContent = "編輯食材";
+
+  document.getElementById("kitchenItemName").value =
+    item.name || "";
+
+  kitchenQuantityMode.value = item.quantity_mode;
+
+  kitchenQuantity.value = item.quantity ?? "";
+  kitchenUnit.value = item.unit || "";
+
+  kitchenInStock.value =
+    item.in_stock === false ? "false" : "true";
+
+  document.getElementById("kitchenExpiresAt").value =
+    item.expires_at || "";
+
+  document.getElementById("kitchenNotes").value =
+    item.notes || "";
+
+  updateKitchenQuantityMode();
+
+  kitchenItemForm.hidden = false;
+
+  kitchenItemForm.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
+
+/* ===== 刪除食材 ===== */
+
+async function deleteKitchenItem(item) {
+  const confirmed = confirm(
+    `確定要刪除「${item.name}」嗎？此操作無法復原。`
+  );
+
+  if (!confirmed) return;
+
+  const { error } = await db
+    .from("kitchen_items")
+    .delete()
+    .eq("id", item.id)
+    .eq("household_id", HOUSEHOLD_ID);
+
+  if (error) {
+    alert("刪除食材失敗：" + error.message);
+    return;
+  }
+
+  if (editingKitchenItemId === item.id) {
+    editingKitchenItemId = null;
+    kitchenItemForm.reset();
+    kitchenItemForm.hidden = true;
+    kitchenFormTitle.textContent = "新增食材";
+    updateKitchenQuantityMode();
+  }
+
+  alert("食材已刪除！");
+  await loadKitchenItems();
+}
+
 
 // 切換庫存紀錄方式
 function updateKitchenQuantityMode() {
@@ -752,6 +841,7 @@ addKitchenItemBtn.addEventListener("click", () => {
     return;
   }
 
+  editingKitchenItemId = null;
   kitchenItemForm.reset();
   kitchenFormTitle.textContent = "新增食材";
   kitchenItemForm.hidden = false;
@@ -763,15 +853,18 @@ addKitchenItemBtn.addEventListener("click", () => {
     block: "start"
   });
 });
-
-// 取消新增
+// 取消新增或編輯
 cancelKitchenItemBtn.addEventListener("click", () => {
+  editingKitchenItemId = null;
   kitchenItemForm.reset();
+  kitchenFormTitle.textContent = "新增食材";
   kitchenItemForm.hidden = true;
   updateKitchenQuantityMode();
 });
 
 // 儲存食材
+
+// 新增或更新食材
 kitchenItemForm.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -786,9 +879,10 @@ kitchenItemForm.addEventListener("submit", async event => {
 
   submitButton.disabled = true;
 
+  const isEditing = Boolean(editingKitchenItemId);
   const mode = kitchenQuantityMode.value;
 
-  const newItem = {
+  const itemData = {
     household_id: HOUSEHOLD_ID,
     section_id: currentKitchenSection.id,
     name: document.getElementById("kitchenItemName").value.trim(),
@@ -809,7 +903,7 @@ kitchenItemForm.addEventListener("submit", async event => {
     updated_at: new Date().toISOString()
   };
 
-  if (!newItem.name) {
+  if (!itemData.name) {
     alert("請輸入食材名稱。");
     submitButton.disabled = false;
     return;
@@ -818,9 +912,9 @@ kitchenItemForm.addEventListener("submit", async event => {
   if (
     mode === "exact" &&
     (
-      !Number.isFinite(newItem.quantity) ||
-      newItem.quantity <= 0 ||
-      !newItem.unit
+      !Number.isFinite(itemData.quantity) ||
+      itemData.quantity <= 0 ||
+      !itemData.unit
     )
   ) {
     alert("請確認數量大於 0，並填寫單位。");
@@ -828,19 +922,34 @@ kitchenItemForm.addEventListener("submit", async event => {
     return;
   }
 
-  const { error } = await db
-    .from("kitchen_items")
-    .insert(newItem);
+  let result;
 
-  if (error) {
-    alert("新增食材失敗：" + error.message);
+  if (isEditing) {
+    result = await db
+      .from("kitchen_items")
+      .update(itemData)
+      .eq("id", editingKitchenItemId)
+      .eq("household_id", HOUSEHOLD_ID);
+  } else {
+    result = await db
+      .from("kitchen_items")
+      .insert(itemData);
+  }
+
+  if (result.error) {
+    alert(
+      (isEditing ? "更新" : "新增") +
+      "食材失敗：" + result.error.message
+    );
     submitButton.disabled = false;
     return;
   }
 
-  alert("食材新增成功！");
+  alert(isEditing ? "食材更新成功！" : "食材新增成功！");
 
+  editingKitchenItemId = null;
   kitchenItemForm.reset();
+  kitchenFormTitle.textContent = "新增食材";
   kitchenItemForm.hidden = true;
   updateKitchenQuantityMode();
 
@@ -848,6 +957,7 @@ kitchenItemForm.addEventListener("submit", async event => {
 
   submitButton.disabled = false;
 });
+
 
 // 廚房區域按鈕
 kitchenZoneButtons.forEach(button => {
