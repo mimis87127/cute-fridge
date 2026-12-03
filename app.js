@@ -17,6 +17,18 @@ let fridgeSections = [];
 let currentSection = null;
 let editingItemId = null;
 
+const FRIDGE_IMAGE_BUCKET = "fridge-images";
+
+const fridgeImageInput = document.getElementById("fridgeImage");
+const fridgeImagePreviewWrap = document.getElementById("fridgeImagePreviewWrap");
+const fridgeImagePreview = document.getElementById("fridgeImagePreview");
+const removeFridgeImageBtn = document.getElementById("removeFridgeImageBtn");
+
+let selectedFridgeImageFile = null;
+let editingFridgeImagePath = null;
+let removeExistingFridgeImage = false;
+let fridgeImagePreviewObjectUrl = null;
+
 const submitButton = itemForm.querySelector(
   'button[type="submit"]'
 );
@@ -55,6 +67,7 @@ function resetFormFields() {
   editingItemId = null;
   scannedBarcode = "";
   itemForm.reset();
+  resetFridgeImageState();
 
   document.getElementById("itemQuantity").value = 1;
   document.getElementById("itemUnit").value = "個";
@@ -67,6 +80,104 @@ function resetForm() {
   resetFormFields();
   itemForm.hidden = true;
   cancelButton.hidden = true;
+}
+
+// ===== 冰箱物品照片 =====
+function showFridgeImagePreview(url) {
+  if (!fridgeImagePreviewWrap || !fridgeImagePreview) return;
+  fridgeImagePreviewWrap.hidden = false;
+  fridgeImagePreview.src = url;
+}
+
+function clearFridgeImagePreview() {
+  if (fridgeImagePreviewWrap) fridgeImagePreviewWrap.hidden = true;
+  if (fridgeImagePreview) fridgeImagePreview.removeAttribute("src");
+
+  if (fridgeImagePreviewObjectUrl) {
+    URL.revokeObjectURL(fridgeImagePreviewObjectUrl);
+    fridgeImagePreviewObjectUrl = null;
+  }
+}
+
+function resetFridgeImageState() {
+  selectedFridgeImageFile = null;
+  editingFridgeImagePath = null;
+  removeExistingFridgeImage = false;
+  if (fridgeImageInput) fridgeImageInput.value = "";
+  clearFridgeImagePreview();
+}
+
+if (fridgeImageInput) {
+  fridgeImageInput.addEventListener("change", () => {
+    const file = fridgeImageInput.files && fridgeImageInput.files[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      selectedFridgeImageFile = null;
+      fridgeImageInput.value = "";
+      clearFridgeImagePreview();
+      alert("圖片格式只支援 JPG、PNG、WebP。");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      selectedFridgeImageFile = null;
+      fridgeImageInput.value = "";
+      clearFridgeImagePreview();
+      alert("圖片不可超過 2 MB。");
+      return;
+    }
+
+    if (fridgeImagePreviewObjectUrl) {
+      URL.revokeObjectURL(fridgeImagePreviewObjectUrl);
+    }
+
+    selectedFridgeImageFile = file;
+    removeExistingFridgeImage = false;
+    fridgeImagePreviewObjectUrl = URL.createObjectURL(file);
+    showFridgeImagePreview(fridgeImagePreviewObjectUrl);
+  });
+}
+
+if (removeFridgeImageBtn) {
+  removeFridgeImageBtn.addEventListener("click", () => {
+    selectedFridgeImageFile = null;
+    if (fridgeImageInput) fridgeImageInput.value = "";
+    removeExistingFridgeImage = true;
+    clearFridgeImagePreview();
+  });
+}
+
+async function uploadFridgeImage(file, itemId) {
+  const extensions = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  };
+  const extension = extensions[file.type];
+  if (!extension) throw new Error("不支援的圖片格式。");
+  if (file.size > 2 * 1024 * 1024) throw new Error("圖片不可超過 2 MB。");
+
+  const path = `${HOUSEHOLD_ID}/${itemId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await db.storage
+    .from(FRIDGE_IMAGE_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+async function deleteFridgeImage(path) {
+  if (!path) return;
+  const { error } = await db.storage.from(FRIDGE_IMAGE_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+function getFridgeImageUrl(path) {
+  if (!path) return null;
+  const { data } = db.storage.from(FRIDGE_IMAGE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
 }
 
 async function loadFridgeSections() {
@@ -192,6 +303,15 @@ if (item.expires_at) {
     const main = document.createElement("div");
     main.className = "item-main";
 
+    if (item.image_url) {
+      const image = document.createElement("img");
+      image.className = "fridge-item-image";
+      image.src = getFridgeImageUrl(item.image_url);
+      image.alt = item.name ? `${item.name}照片` : "冰箱物品照片";
+      image.loading = "lazy";
+      main.appendChild(image);
+    }
+
     const name = document.createElement("div");
     name.className = "item-name";
     name.textContent = item.name;
@@ -276,6 +396,15 @@ function startEdit(item) {
   editingItemId = item.id;
   scannedBarcode = item.barcode || "";
 
+  selectedFridgeImageFile = null;
+  removeExistingFridgeImage = false;
+  editingFridgeImagePath = item.image_url || null;
+  if (fridgeImageInput) fridgeImageInput.value = "";
+  clearFridgeImagePreview();
+  if (editingFridgeImagePath) {
+    showFridgeImagePreview(getFridgeImageUrl(editingFridgeImagePath));
+  }
+
   document.getElementById("itemName").value = item.name;
   document.getElementById("itemQuantity").value = item.quantity;
   document.getElementById("itemUnit").value = item.unit;
@@ -302,26 +431,32 @@ async function deleteItem(item) {
   const confirmed = confirm(
     `確定要刪除「${item.name}」嗎？此操作無法復原。`
   );
-
   if (!confirmed) return;
 
-  const { error } = await db
-    .from("items")
-    .delete()
-    .eq("id", item.id)
-    .eq("household_id", HOUSEHOLD_ID);
+  try {
+    // 先刪除資料列，再清理照片，避免照片刪除失敗時物品資料遺失。
+    const { error } = await db
+      .from("items")
+      .delete()
+      .eq("id", item.id)
+      .eq("household_id", HOUSEHOLD_ID);
+    if (error) throw error;
 
-  if (error) {
+    if (item.image_url) {
+      try {
+        await deleteFridgeImage(item.image_url);
+      } catch (imageError) {
+        console.error("冰箱照片刪除失敗：", imageError);
+        alert("物品已刪除，但照片檔案清理失敗，可能留下未使用的圖片。");
+      }
+    }
+
+    if (editingItemId === item.id) resetForm();
+    if (!item.image_url) alert("物品已刪除。");
+    await loadItems();
+  } catch (error) {
     alert("刪除失敗：" + error.message);
-    return;
   }
-
-  if (editingItemId === item.id) {
-    resetForm();
-  }
-
-  alert("物品已刪除。");
-  await loadItems();
 }
 
 itemForm.addEventListener("submit", async event => {
@@ -336,69 +471,106 @@ itemForm.addEventListener("submit", async event => {
   cancelButton.disabled = true;
 
   const wasEditing = Boolean(editingItemId);
-
+  const oldImagePath = editingFridgeImagePath;
   const newItem = {
     household_id: HOUSEHOLD_ID,
     section_id: currentSection.id,
     name: document.getElementById("itemName").value.trim(),
     barcode: scannedBarcode || null,
-    quantity: Number(
-      document.getElementById("itemQuantity").value
-    ),
+    quantity: Number(document.getElementById("itemQuantity").value),
     unit: document.getElementById("itemUnit").value.trim(),
-    purchased_at:
-      document.getElementById("itemPurchasedAt").value || null,
-    expires_at:
-      document.getElementById("itemExpiresAt").value || null,
-    opened_at:
-      document.getElementById("itemOpenedAt").value || null,
-    notes:
-      document.getElementById("itemNotes").value.trim() || null,
+    purchased_at: document.getElementById("itemPurchasedAt").value || null,
+    expires_at: document.getElementById("itemExpiresAt").value || null,
+    opened_at: document.getElementById("itemOpenedAt").value || null,
+    notes: document.getElementById("itemNotes").value.trim() || null,
     updated_at: new Date().toISOString()
   };
 
-  if (
-    !newItem.name ||
-    !newItem.unit ||
-    !Number.isFinite(newItem.quantity) ||
-    newItem.quantity <= 0
-  ) {
+  if (!newItem.name || !newItem.unit || !Number.isFinite(newItem.quantity) || newItem.quantity <= 0) {
     alert("請確認物品名稱、數量及單位。");
     submitButton.disabled = false;
     cancelButton.disabled = false;
     return;
   }
 
-  let error;
+  let itemId = editingItemId;
+  let newImagePath = null;
 
-  if (wasEditing) {
-    const result = await db
-      .from("items")
-      .update(newItem)
-      .eq("id", editingItemId)
-      .eq("household_id", HOUSEHOLD_ID);
+  try {
 
-    error = result.error;
-  } else {
-    const result = await db
-      .from("items")
-      .insert(newItem);
+  
+**原始碼第 2 段（第 501–950 行）**
 
-    error = result.error;
-  }
+```javascript
+    // 先新增或更新物品資料
+    if (wasEditing) {
+      const { error } = await db
+        .from("items")
+        .update(newItem)
+        .eq("id", editingItemId)
+        .eq("household_id", HOUSEHOLD_ID);
+      if (error) throw error;
+    } else {
+      const { data, error } = await db
+        .from("items")
+        .insert(newItem)
+        .select("id")
+        .single();
+      if (error) throw error;
+      itemId = data.id;
+    }
 
-  if (error) {
-    alert("儲存失敗：" + error.message);
-  } else {
+    // 有選新照片：先上傳新照片，再更新資料列，最後才清除舊照片
+    if (selectedFridgeImageFile) {
+      newImagePath = await uploadFridgeImage(selectedFridgeImageFile, itemId);
+
+      const { error } = await db
+        .from("items")
+        .update({ image_url: newImagePath, updated_at: new Date().toISOString() })
+        .eq("id", itemId)
+        .eq("household_id", HOUSEHOLD_ID);
+      if (error) throw error;
+
+      if (oldImagePath) {
+        try {
+          await deleteFridgeImage(oldImagePath);
+        } catch (cleanupError) {
+          console.error("舊冰箱照片刪除失敗：", cleanupError);
+          alert("新照片已儲存，但舊照片清理失敗，可能留下舊檔案。");
+        }
+      }
+    } else if (removeExistingFridgeImage && oldImagePath) {
+      const { error } = await db
+        .from("items")
+        .update({ image_url: null, updated_at: new Date().toISOString() })
+        .eq("id", itemId)
+        .eq("household_id", HOUSEHOLD_ID);
+      if (error) throw error;
+
+      try {
+        await deleteFridgeImage(oldImagePath);
+      } catch (cleanupError) {
+        console.error("冰箱照片刪除失敗：", cleanupError);
+        alert("照片已從物品移除，但 Storage 檔案清理失敗，可能留下未使用的圖片。");
+      }
+    }
+
     alert(wasEditing ? "物品更新成功！" : "物品新增成功！");
     resetForm();
     await loadItems();
+  } catch (error) {
+    // 若新照片已上傳但資料列更新失敗，盡量清理剛上傳的檔案
+    if (newImagePath) {
+      try { await deleteFridgeImage(newImagePath); }
+      catch (cleanupError) { console.error("新照片清理失敗：", cleanupError); }
+    }
+    console.error("冰箱物品儲存失敗：", error);
+    alert("儲存失敗：" + error.message);
+  } finally {
+    submitButton.disabled = false;
+    cancelButton.disabled = false;
   }
-
-  submitButton.disabled = false;
-  cancelButton.disabled = false;
 });
-
 
 /* Gear button: open a real settings panel */
 const settingsBtn = document.getElementById("settingsBtn");
@@ -649,14 +821,18 @@ kitchenImageInput.addEventListener("change", () => {
   ];
 
   if (!allowedTypes.includes(file.type)) {
+    selectedKitchenImageFile = null;
     alert("圖片格式只支援 JPG、PNG、WebP。");
     kitchenImageInput.value = "";
+    clearKitchenImagePreview();
     return;
   }
 
   if (file.size > 2 * 1024 * 1024) {
+    selectedKitchenImageFile = null;
     alert("圖片不可超過 2 MB。");
     kitchenImageInput.value = "";
+    clearKitchenImagePreview();
     return;
   }
 
@@ -837,7 +1013,7 @@ if (item.image_url) {
   image.loading = "lazy";
   main.appendChild(image);
 }
-    
+
     const name = document.createElement("div");
     name.className = "item-name";
     name.textContent = item.name || "未命名食材";
@@ -940,7 +1116,7 @@ if (editingKitchenImagePath) {
 } else {
   clearKitchenImagePreview();
 }
-  
+
   kitchenFormTitle.textContent = "編輯食材";
 
   document.getElementById("kitchenItemName").value =
