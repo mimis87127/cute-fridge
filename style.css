@@ -600,3 +600,43 @@ button { cursor: pointer; }
   color: #8a948b;
   overflow-wrap: anywhere;
 }
+/* ===== 廚房食材圖片 ===== */
+
+.kitchen-image-preview-wrap {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e5dfd3;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.kitchen-image-preview-wrap[hidden] {
+  display: none !important;
+}
+
+.kitchen-image-preview-wrap img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.kitchen-image-preview-wrap .cancel-button {
+  margin-top: 10px;
+}
+
+.kitchen-image-hint {
+  margin: 6px 0;
+  color: #87938a;
+  font-size: 13px;
+}
+
+.kitchen-item-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
