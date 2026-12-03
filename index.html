@@ -102,98 +102,87 @@
       <div id="itemsList"></div>
     </section>
     </div>
-  <section id="kitchenTab" class="kitchen-page" hidden>
-  <div class="kitchen-heading">
-    <p class="eyebrow">LITTLE KITCHEN KEEPER</p>
-    <h2>羊管家的廚房</h2>
-    <p>選一個收納區域，看看裡面放了什麼吧。</p>
-  </div>
+    <section id="kitchenTab" class="kitchen-page" hidden>
+    <div class="kitchen-area">
+      <div class="kitchen-heading">
+        <p class="eyebrow">LITTLE KITCHEN KEEPER</p>
+        <h2>羊管家的廚房</h2>
+        <p>選一個收納區域，看看裡面放了什麼吧。</p>
+      </div>
 
-  <div class="kitchen-image-wrap">
-    <img
-      src="kitchen-home.png"
-      alt="羊管家的廚房"
-      class="kitchen-art"
-    >
-    <div class="kitchen-hotspots" aria-label="廚房收納區域">
-      <button type="button" class="kitchen-zone seasoning-zone" data-section="調味料" aria-label="調味料">
-        <span>調味料</span>
-      </button>
-      <button type="button" class="kitchen-zone counter-zone" data-section="檯面區" aria-label="檯面區">
-        <span>檯面區</span>
-      </button>
-      <button type="button" class="kitchen-zone floor-zone" data-section="地面區" aria-label="地面區">
-        <span>地面區</span>
-      </button>
+      <div class="kitchen-image-wrap">
+        <img src="kitchen-home.png" alt="羊管家的廚房" class="kitchen-art">
+        <div class="kitchen-hotspots" aria-label="廚房收納區域">
+          <button type="button" class="kitchen-zone seasoning-zone" data-section="調味料" aria-label="調味料">
+            <span>調味料</span>
+          </button>
+          <button type="button" class="kitchen-zone counter-zone" data-section="檯面區" aria-label="檯面區">
+            <span>檯面區</span>
+          </button>
+          <button type="button" class="kitchen-zone floor-zone" data-section="地面區" aria-label="地面區">
+            <span>地面區</span>
+          </button>
+        </div>
+      </div>
     </div>
-  </div>
-  <section id="kitchenItemsPanel" class="kitchen-items-panel" hidden>
-    <h3 id="kitchenSectionTitle"></h3>
 
-    <p id="kitchenItemsStatus" role="status">
-      請選擇廚房收納區域
-    </p>
+    <section id="kitchenItemsPanel" class="items-area kitchen-items-panel" aria-live="polite">
+      <div class="list-heading">
+        <span class="heading-icon" aria-hidden="true">✿</span>
+        <div>
+          <p class="eyebrow">YOUR KITCHEN LIST</p>
+          <h2 id="kitchenSectionTitle">我的廚房</h2>
+        </div>
+      </div>
 
-    <div id="kitchenItemsList"></div>
-<button type="button" id="addKitchenItemBtn">
-  ＋ 新增食材
-</button>
+      <p id="kitchenItemsStatus" class="list-hint" role="status">
+        先選擇左側廚房區域，就能開始管理食材。
+      </p>
 
-<form id="kitchenItemForm" hidden>
-  <h3 id="kitchenFormTitle">新增食材</h3>
+      <div id="kitchenItemsList"></div>
 
-  <label for="kitchenItemName">食材名稱</label>
-  <input id="kitchenItemName" type="text" required>
+      <button type="button" id="addKitchenItemBtn" class="add-item-button">
+        ＋ 新增食材
+      </button>
 
-  <label for="kitchenQuantityMode">庫存紀錄方式</label>
-  <select id="kitchenQuantityMode" required>
-    <option value="exact">精確數量</option>
-    <option value="presence">只記錄有無庫存</option>
-  </select>
+      <form id="kitchenItemForm" hidden>
+        <h3 id="kitchenFormTitle">新增食材</h3>
 
-  <div id="kitchenExactFields">
-    <label for="kitchenQuantity">數量</label>
-    <input id="kitchenQuantity" type="number" min="0.01" step="any">
+        <label for="kitchenItemName">食材名稱</label>
+        <input id="kitchenItemName" type="text" required>
 
-    <label for="kitchenUnit">單位</label>
-    <input id="kitchenUnit" type="text" placeholder="例如：瓶、包、顆">
-  </div>
+        <label for="kitchenQuantityMode">庫存紀錄方式</label>
+        <select id="kitchenQuantityMode" required>
+          <option value="exact">精確數量</option>
+          <option value="presence">只記錄有無庫存</option>
+        </select>
 
-  <div id="kitchenPresenceFields" hidden>
-    <label for="kitchenInStock">目前庫存</label>
-    <select id="kitchenInStock">
-      <option value="true">有庫存</option>
-      <option value="false">沒有庫存</option>
-    </select>
-  </div>
+        <div id="kitchenExactFields">
+          <label for="kitchenQuantity">數量</label>
+          <input id="kitchenQuantity" type="number" min="0.01" step="any">
 
-  <label for="kitchenExpiresAt">有效期限</label>
-  <input id="kitchenExpiresAt" type="date">
+          <label for="kitchenUnit">單位</label>
+          <input id="kitchenUnit" type="text" placeholder="例如：瓶、包、顆">
+        </div>
 
-  <label for="kitchenNotes">備註</label>
-  <textarea id="kitchenNotes"></textarea>
+        <div id="kitchenPresenceFields" hidden>
+          <label for="kitchenInStock">目前庫存</label>
+          <select id="kitchenInStock">
+            <option value="true">有庫存</option>
+            <option value="false">沒有庫存</option>
+          </select>
+        </div>
 
-  <button type="submit">儲存食材</button>
-  <button type="button" id="cancelKitchenItemBtn">取消</button>
-</form>
-  </section>
-</section>
-  </main>
+        <label for="kitchenExpiresAt">有效期限</label>
+        <input id="kitchenExpiresAt" type="date">
 
-  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
-    <div class="settings-header">
-      <div><p class="eyebrow">FRIDGE SETTINGS</p><h2 id="settingsTitle">冰箱設定</h2></div>
-      <button type="button" id="closeSettingsBtn" class="dialog-close" aria-label="關閉設定">×</button>
-    </div>
-    <section class="settings-section">
-      <h3>資料同步</h3>
-      <p>冰箱物品儲存在雲端。其他裝置連線後會讀取同一份資料。</p>
-      <button type="button" id="refreshDataBtn" class="refresh-data-button">重新讀取冰箱資料</button>
-      <p id="settingsStatus" class="settings-status" role="status">選擇區域時會自動載入資料。</p>
+        <label for="kitchenNotes">備註</label>
+        <textarea id="kitchenNotes"></textarea>
+
+        <button type="submit" class="save-button">儲存食材</button>
+        <button type="button" id="cancelKitchenItemBtn" class="cancel-button">取消</button>
+      </form>
     </section>
-  </dialog>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  </section>
 </body>
 </html>
