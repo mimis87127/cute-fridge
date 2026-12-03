@@ -495,3 +495,101 @@ button { cursor: pointer; }
 
 /* 地面區（下方櫃子） */
 .floor-zone     { left: 7.89%;  top: 61.24%; width: 83.97%; height: 24.56%; }
+/* =========================
+   廚房頁：左圖右清單，樣式同冰箱頁
+========================= */
+#kitchenTab:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+#kitchenItemsPanel {
+  margin: 96px 0 0;   /* 讓清單頂部對齊廚房圖片 */
+  max-width: none;
+}
+
+/* 表單外觀（同冰箱） */
+#kitchenItemForm {
+  margin: 14px 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: #f8f5ee;
+  border: 1px solid #ebe3d7;
+}
+
+#kitchenItemForm[hidden],
+#kitchenExactFields[hidden],
+#kitchenPresenceFields[hidden] {
+  display: none !important;
+}
+
+#kitchenItemForm h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: #62786b;
+}
+
+#kitchenItemForm label {
+  display: block;
+  margin: 12px 0 5px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #69786d;
+}
+
+#kitchenItemForm input,
+#kitchenItemForm select,
+#kitchenItemForm textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #ddd9ce;
+  border-radius: 9px;
+  background: #fffefa;
+  color: #4d5d54;
+  font-size: 16px;
+  font-family: inherit;
+}
+
+#kitchenItemForm textarea {
+  min-height: 78px;
+  resize: vertical;
+}
+
+/* 數量＋單位同一列 */
+#kitchenExactFields:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10px;
+}
+#kitchenExactFields label[for="kitchenQuantity"] { grid-row: 1; grid-column: 1; }
+#kitchenExactFields label[for="kitchenUnit"]     { grid-row: 1; grid-column: 2; }
+#kitchenQuantity                                 { grid-row: 2; grid-column: 1; }
+#kitchenUnit                                     { grid-row: 2; grid-column: 2; }
+
+#kitchenItemForm .save-button {
+  width: 100%;
+  padding: 13px;
+  font-size: 16px;
+}
+
+#kitchenItemForm .cancel-button {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 12px;
+  font-size: 16px;
+}
+
+/* 平板、手機：上下排列 */
+@media (max-width: 820px) {
+  #kitchenTab:not([hidden]) {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  #kitchenItemsPanel {
+    margin-top: 0;
+  }
+}
