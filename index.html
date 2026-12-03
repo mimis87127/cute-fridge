@@ -172,7 +172,22 @@
             <option value="false">沒有庫存</option>
           </select>
         </div>
+<label for="kitchenImage">食材照片</label>
+<input
+  id="kitchenImage"
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+>
 
+<div id="kitchenImagePreviewWrap" class="kitchen-image-preview-wrap" hidden>
+  <img id="kitchenImagePreview" alt="食材圖片預覽">
+  <button type="button" id="removeKitchenImageBtn" class="cancel-button">
+    移除圖片
+  </button>
+</div>
+<p class="kitchen-image-hint">
+  支援 JPG、PNG、WebP，單張圖片不可超過 2 MB。
+</p>
         <label for="kitchenExpiresAt">有效期限</label>
         <input id="kitchenExpiresAt" type="date">
 
