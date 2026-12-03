@@ -593,3 +593,10 @@ button { cursor: pointer; }
     margin-top: 0;
   }
 }
+/* 廚房清單的備註小字 */
+.item-notes {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8a948b;
+  overflow-wrap: anywhere;
+}
