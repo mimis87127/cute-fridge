@@ -608,6 +608,133 @@ const kitchenInStock = document.getElementById("kitchenInStock");
 let kitchenSections = [];
 let currentKitchenSection = null;
 let editingKitchenItemId = null;
+const KITCHEN_IMAGE_BUCKET = "kitchen-images";
+
+const kitchenImageInput = document.getElementById("kitchenImage");
+const kitchenImagePreviewWrap = document.getElementById("kitchenImagePreviewWrap");
+const kitchenImagePreview = document.getElementById("kitchenImagePreview");
+const removeKitchenImageBtn = document.getElementById("removeKitchenImageBtn");
+
+let selectedKitchenImageFile = null;
+let editingKitchenImagePath = null;
+let removeExistingKitchenImage = false;
+let kitchenImagePreviewObjectUrl = null;
+
+// 顯示圖片預覽
+function showKitchenImagePreview(url) {
+  kitchenImagePreviewWrap.hidden = false;
+  kitchenImagePreview.src = url;
+}
+
+// 清除圖片預覽
+function clearKitchenImagePreview() {
+  kitchenImagePreviewWrap.hidden = true;
+  kitchenImagePreview.removeAttribute("src");
+
+  if (kitchenImagePreviewObjectUrl) {
+    URL.revokeObjectURL(kitchenImagePreviewObjectUrl);
+    kitchenImagePreviewObjectUrl = null;
+  }
+}
+
+// 選擇新圖片時，檢查格式及大小
+kitchenImageInput.addEventListener("change", () => {
+  const file = kitchenImageInput.files[0];
+
+  if (!file) return;
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    alert("圖片格式只支援 JPG、PNG、WebP。");
+    kitchenImageInput.value = "";
+    return;
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    alert("圖片不可超過 2 MB。");
+    kitchenImageInput.value = "";
+    return;
+  }
+
+  if (kitchenImagePreviewObjectUrl) {
+    URL.revokeObjectURL(kitchenImagePreviewObjectUrl);
+  }
+
+  selectedKitchenImageFile = file;
+  removeExistingKitchenImage = false;
+
+  kitchenImagePreviewObjectUrl = URL.createObjectURL(file);
+  showKitchenImagePreview(kitchenImagePreviewObjectUrl);
+});
+
+// 標記移除圖片，實際刪除在儲存時進行
+removeKitchenImageBtn.addEventListener("click", () => {
+  selectedKitchenImageFile = null;
+  kitchenImageInput.value = "";
+
+  removeExistingKitchenImage = true;
+  clearKitchenImagePreview();
+});
+
+// 上傳圖片，回傳 Storage 路徑
+async function uploadKitchenImage(file, itemId) {
+  const extensions = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  };
+
+  const extension = extensions[file.type];
+
+  if (!extension) {
+    throw new Error("不支援的圖片格式。");
+  }
+
+  const path =
+    `${HOUSEHOLD_ID}/${itemId}/${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await db.storage
+    .from(KITCHEN_IMAGE_BUCKET)
+    .upload(path, file, {
+      contentType: file.type,
+      upsert: false
+    });
+
+  if (error) {
+    throw error;
+  }
+
+  return path;
+}
+
+// 刪除 Storage 圖片
+async function deleteKitchenImage(path) {
+  if (!path) return;
+
+  const { error } = await db.storage
+    .from(KITCHEN_IMAGE_BUCKET)
+    .remove([path]);
+
+  if (error) {
+    throw error;
+  }
+}
+
+// 取得圖片公開網址
+function getKitchenImageUrl(path) {
+  if (!path) return null;
+
+  const { data } = db.storage
+    .from(KITCHEN_IMAGE_BUCKET)
+    .getPublicUrl(path);
+
+  return data.publicUrl;
+}
 
 async function loadKitchenSections() {
   kitchenItemsStatus.textContent = "正在讀取廚房區域……";
@@ -663,9 +790,9 @@ async function loadKitchenItems() {
 
   const { data, error } = await db
     .from("kitchen_items")
-    .select(
-      "id, name, quantity_mode, quantity, unit, in_stock, expires_at, notes"
-    )
+.select(
+  "id, name, quantity_mode, quantity, unit, in_stock, expires_at, notes, image_url"
+)
     .eq("household_id", HOUSEHOLD_ID)
     .eq("section_id", currentKitchenSection.id)
     .order("expires_at", {
@@ -703,6 +830,15 @@ function renderKitchenItems(items) {
     const main = document.createElement("div");
     main.className = "item-main";
 
+if (item.image_url) {
+  const image = document.createElement("img");
+  image.className = "kitchen-item-image";
+  image.src = getKitchenImageUrl(item.image_url);
+  image.alt = item.name || "食材圖片";
+  image.loading = "lazy";
+  main.appendChild(image);
+}
+    
     const name = document.createElement("div");
     name.className = "item-name";
     name.textContent = item.name || "未命名食材";
@@ -787,6 +923,25 @@ function renderKitchenItems(items) {
 function startEditKitchenItem(item) {
   editingKitchenItemId = item.id;
 
+selectedKitchenImageFile = null;
+removeExistingKitchenImage = false;
+editingKitchenImagePath = item.image_url || null;
+
+kitchenImageInput.value = "";
+
+if (kitchenImagePreviewObjectUrl) {
+  URL.revokeObjectURL(kitchenImagePreviewObjectUrl);
+  kitchenImagePreviewObjectUrl = null;
+}
+
+if (editingKitchenImagePath) {
+  showKitchenImagePreview(
+    getKitchenImageUrl(editingKitchenImagePath)
+  );
+} else {
+  clearKitchenImagePreview();
+}
+  
   kitchenFormTitle.textContent = "編輯食材";
 
   document.getElementById("kitchenItemName").value =
@@ -825,27 +980,39 @@ async function deleteKitchenItem(item) {
 
   if (!confirmed) return;
 
-  const { error } = await db
-    .from("kitchen_items")
-    .delete()
-    .eq("id", item.id)
-    .eq("household_id", HOUSEHOLD_ID);
+  try {
+    // 先刪除圖片
+    if (item.image_url) {
+      await deleteKitchenImage(item.image_url);
+    }
 
-  if (error) {
-    alert("刪除食材失敗：" + error.message);
-    return;
+    // 再刪除食材資料
+    const { error } = await db
+      .from("kitchen_items")
+      .delete()
+      .eq("id", item.id)
+      .eq("household_id", HOUSEHOLD_ID);
+
+    if (error) throw error;
+
+    if (editingKitchenItemId === item.id) {
+      editingKitchenItemId = null;
+      selectedKitchenImageFile = null;
+      editingKitchenImagePath = null;
+      removeExistingKitchenImage = false;
+      kitchenItemForm.reset();
+      kitchenItemForm.hidden = true;
+      kitchenFormTitle.textContent = "新增食材";
+      clearKitchenImagePreview();
+      updateKitchenQuantityMode();
+    }
+
+    alert("食材及其圖片已刪除。");
+    await loadKitchenItems();
+
+  } catch (error) {
+    alert("刪除失敗：" + error.message);
   }
-
-  if (editingKitchenItemId === item.id) {
-    editingKitchenItemId = null;
-    kitchenItemForm.reset();
-    kitchenItemForm.hidden = true;
-    kitchenFormTitle.textContent = "新增食材";
-    updateKitchenQuantityMode();
-  }
-
-  alert("食材已刪除！");
-  await loadKitchenItems();
 }
 
 
@@ -872,8 +1039,14 @@ addKitchenItemBtn.addEventListener("click", () => {
     return;
   }
 
-  editingKitchenItemId = null;
-  kitchenItemForm.reset();
+editingKitchenItemId = null;
+selectedKitchenImageFile = null;
+editingKitchenImagePath = null;
+removeExistingKitchenImage = false;
+
+kitchenItemForm.reset();
+kitchenImageInput.value = "";
+clearKitchenImagePreview();
   kitchenFormTitle.textContent = "新增食材";
   kitchenItemForm.hidden = false;
 
@@ -886,8 +1059,14 @@ addKitchenItemBtn.addEventListener("click", () => {
 });
 // 取消新增或編輯
 cancelKitchenItemBtn.addEventListener("click", () => {
-  editingKitchenItemId = null;
-  kitchenItemForm.reset();
+editingKitchenItemId = null;
+selectedKitchenImageFile = null;
+editingKitchenImagePath = null;
+removeExistingKitchenImage = false;
+
+kitchenItemForm.reset();
+kitchenImageInput.value = "";
+clearKitchenImagePreview();
   kitchenFormTitle.textContent = "新增食材";
   kitchenItemForm.hidden = true;
   updateKitchenQuantityMode();
@@ -895,7 +1074,8 @@ cancelKitchenItemBtn.addEventListener("click", () => {
 
 // 儲存食材
 
-// 新增或更新食材
+
+// 新增或更新食材，包含圖片上傳與替換
 kitchenItemForm.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -953,40 +1133,111 @@ kitchenItemForm.addEventListener("submit", async event => {
     return;
   }
 
-  let result;
+  let itemId = editingKitchenItemId;
+  const oldImagePath = editingKitchenImagePath;
 
-  if (isEditing) {
-    result = await db
-      .from("kitchen_items")
-      .update(itemData)
-      .eq("id", editingKitchenItemId)
-      .eq("household_id", HOUSEHOLD_ID);
-  } else {
-    result = await db
-      .from("kitchen_items")
-      .insert(itemData);
-  }
+  try {
+    // 第一階段：先儲存食材資料
+    if (isEditing) {
+      const { error } = await db
+        .from("kitchen_items")
+        .update(itemData)
+        .eq("id", editingKitchenItemId)
+        .eq("household_id", HOUSEHOLD_ID);
 
-  if (result.error) {
-    alert(
-      (isEditing ? "更新" : "新增") +
-      "食材失敗：" + result.error.message
-    );
+      if (error) throw error;
+
+    } else {
+      const { data, error } = await db
+        .from("kitchen_items")
+        .insert(itemData)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      itemId = data.id;
+    }
+
+    // 第二階段：處理圖片
+    let newImagePath = oldImagePath;
+
+    if (selectedKitchenImageFile) {
+      // 上傳新圖片
+      newImagePath = await uploadKitchenImage(
+        selectedKitchenImageFile,
+        itemId
+      );
+
+      // 更新資料庫圖片路徑
+      const { error } = await db
+        .from("kitchen_items")
+        .update({
+          image_url: newImagePath,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", itemId)
+        .eq("household_id", HOUSEHOLD_ID);
+
+      if (error) {
+        // 更新失敗時，清除剛上傳的新圖片
+        await deleteKitchenImage(newImagePath);
+        throw error;
+      }
+
+      // 新圖已經存好，才刪除舊圖
+      if (oldImagePath) {
+        try {
+          await deleteKitchenImage(oldImagePath);
+        } catch (cleanupError) {
+          console.error("舊圖片清理失敗：", cleanupError);
+          alert("新圖片已儲存，但舊圖片刪除失敗，可能留下舊檔案。");
+        }
+      }
+
+    } else if (removeExistingKitchenImage && oldImagePath) {
+      // 使用者要求移除圖片
+      const { error } = await db
+        .from("kitchen_items")
+        .update({
+          image_url: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", itemId)
+        .eq("household_id", HOUSEHOLD_ID);
+
+      if (error) throw error;
+
+      await deleteKitchenImage(oldImagePath);
+    }
+
+    alert(isEditing ? "食材更新成功！" : "食材新增成功！");
+
+    editingKitchenItemId = null;
+    selectedKitchenImageFile = null;
+    editingKitchenImagePath = null;
+    removeExistingKitchenImage = false;
+
+    if (kitchenImagePreviewObjectUrl) {
+      URL.revokeObjectURL(kitchenImagePreviewObjectUrl);
+      kitchenImagePreviewObjectUrl = null;
+    }
+
+    kitchenItemForm.reset();
+    kitchenFormTitle.textContent = "新增食材";
+    kitchenItemForm.hidden = true;
+    clearKitchenImagePreview();
+    updateKitchenQuantityMode();
+
+    await loadKitchenItems();
+
+  } catch (error) {
+    console.error("食材儲存錯誤：", error);
+    alert("食材儲存失敗：" + error.message);
+
+  } finally {
     submitButton.disabled = false;
-    return;
   }
-
-  alert(isEditing ? "食材更新成功！" : "食材新增成功！");
-
-  editingKitchenItemId = null;
-  kitchenItemForm.reset();
-  kitchenFormTitle.textContent = "新增食材";
-  kitchenItemForm.hidden = true;
-  updateKitchenQuantityMode();
-
-  await loadKitchenItems();
-
-  submitButton.disabled = false;
 });
 
 
