@@ -687,68 +687,99 @@ function renderKitchenItems(items) {
   kitchenItemsList.replaceChildren();
 
   if (items.length === 0) {
-    kitchenItemsStatus.textContent =
-      "這個區域目前還沒有登記食材。";
+    kitchenItemsStatus.textContent = "這個區域目前還沒有登記食材。";
     return;
   }
 
-  kitchenItemsStatus.textContent =
-    "目前共有 " + items.length + " 項食材。";
+  kitchenItemsStatus.textContent = "目前共有 " + items.length + " 項食材。";
+
+  const list = document.createElement("ul");
+  list.className = "item-list";
 
   items.forEach(item => {
-    const card = document.createElement("article");
-    card.className = "kitchen-item-card";
+    const row = document.createElement("li");
+    row.className = "item-row";
 
-    const name = document.createElement("h4");
+    const main = document.createElement("div");
+    main.className = "item-main";
+
+    const name = document.createElement("div");
+    name.className = "item-name";
     name.textContent = item.name || "未命名食材";
-    card.appendChild(name);
 
-    const quantity = document.createElement("p");
+    const summary = document.createElement("div");
+    summary.className = "item-summary";
 
+    // 數量：精確數量或有無庫存
+    const quantity = document.createElement("span");
     if (item.quantity_mode === "exact") {
-      quantity.textContent =
-        "數量：" + item.quantity + " " + (item.unit || "");
+      quantity.textContent = item.quantity + " " + (item.unit || "");
     } else {
-      quantity.textContent =
-        item.in_stock ? "庫存：有" : "庫存：沒有";
+      quantity.textContent = item.in_stock === false ? "沒有庫存" : "有庫存";
     }
 
-    card.appendChild(quantity);
+    // 到期狀態：與冰箱相同的顏色規則
+    const expiry = document.createElement("span");
+    expiry.classList.add("expiry-status");
 
     if (item.expires_at) {
-      const expiry = document.createElement("p");
-      expiry.textContent = "有效期限：" + item.expires_at;
-      card.appendChild(expiry);
+      const [year, month, day] = item.expires_at.split("-").map(Number);
+      const expiryDate = new Date(year, month - 1, day);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((expiryDate - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        row.classList.add("expired");
+        expiry.classList.add("expired");
+        expiry.textContent = "已過期 " + Math.abs(diffDays) + " 天";
+      } else if (diffDays <= 3) {
+        row.classList.add("expiring-soon");
+        expiry.classList.add("expiring-soon");
+        expiry.textContent = diffDays === 0 ? "今天到期" : "即將到期・剩 " + diffDays + " 天";
+      } else if (diffDays <= 7) {
+        row.classList.add("expiring-warning");
+        expiry.classList.add("expiring-warning");
+        expiry.textContent = "注意到期・剩 " + diffDays + " 天";
+      } else {
+        expiry.classList.add("expiry-normal");
+        expiry.textContent = "到期：" + item.expires_at;
+      }
+    } else {
+      expiry.classList.add("expiry-normal");
+      expiry.textContent = "未設定到期日";
     }
 
+    summary.append(quantity, expiry);
+    main.append(name, summary);
+
+    // 有備註才顯示，小字灰色
     if (item.notes) {
-      const notes = document.createElement("p");
-      notes.textContent = "備註：" + item.notes;
-      card.appendChild(notes);
+      const notes = document.createElement("div");
+      notes.className = "item-notes";
+      notes.textContent = item.notes;
+      main.appendChild(notes);
     }
 
     const actions = document.createElement("div");
-    actions.className = "kitchen-item-actions";
+    actions.className = "item-actions";
 
     const editButton = document.createElement("button");
     editButton.type = "button";
     editButton.textContent = "編輯";
-    editButton.addEventListener("click", () => {
-      startEditKitchenItem(item);
-    });
+    editButton.addEventListener("click", () => startEditKitchenItem(item));
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "刪除";
-    deleteButton.addEventListener("click", () => {
-      deleteKitchenItem(item);
-    });
+    deleteButton.addEventListener("click", () => deleteKitchenItem(item));
 
     actions.append(editButton, deleteButton);
-    card.appendChild(actions);
-
-    kitchenItemsList.appendChild(card);
+    row.append(main, actions);
+    list.appendChild(row);
   });
+
+  kitchenItemsList.appendChild(list);
 }
 
 /* ===== 編輯食材 ===== */
