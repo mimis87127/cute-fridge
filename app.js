@@ -498,11 +498,7 @@ itemForm.addEventListener("submit", async event => {
 
   try {
 
-  
-**原始碼第 2 段（第 501–950 行）**
-
-```javascript
-    // 先新增或更新物品資料
+ // 先新增或更新物品資料
     if (wasEditing) {
       const { error } = await db
         .from("items")
